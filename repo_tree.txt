@@ -1,0 +1,91 @@
+.
+├── LICENSE
+├── README.md
+├── ai_content_system
+│   ├── .env
+│   ├── .env.example
+│   ├── .env.save
+│   ├── .env.save.1
+│   ├── .gitignore
+│   ├── README.md
+│   ├── add_posting_fields.sql
+│   ├── app.py
+│   ├── app.py.backup
+│   ├── assets
+│   ├── config
+│   │   ├── __init__.py
+│   │   ├── api_config.py
+│   │   ├── app_config.json
+│   │   ├── dynamic_config.py
+│   │   ├── settings.py
+│   │   └── theme.py
+│   ├── data
+│   ├── fix_copy_button.py
+│   ├── generated_assets
+│   ├── modules
+│   │   ├── __init__.py
+│   │   ├── agent_orchestrator.py
+│   │   ├── ai_improver.py
+│   │   ├── analytics.py
+│   │   ├── asset_creator.py
+│   │   ├── automation.py
+│   │   ├── content_creation_agent.py
+│   │   ├── content_generator.py
+│   │   ├── content_generator.py.backup
+│   │   ├── dashboard.py
+│   │   ├── health_dev.py
+│   │   ├── research.py
+│   │   ├── research.py.backup
+│   │   ├── research.py.broken
+│   │   ├── research_ai_powered.py
+│   │   ├── research_fix.py
+│   │   ├── research_themed.py
+│   │   ├── scheduler.py
+│   │   ├── storage.py
+│   │   └── trend_api.py
+│   ├── requirements.txt
+│   ├── requirements_simple.txt
+│   ├── setup_research_module.sh
+│   ├── supabase_content_schema.sql
+│   ├── supabase_schema.sql
+│   ├── supabase_schema_complete.sql
+│   └── utils
+│       ├── __init__.py
+│       ├── ai_service.py
+│       ├── content_tracker.py
+│       ├── research_ai_service.py
+│       ├── sheets_helper.py
+│       ├── supabase_helper.py
+│       └── workflow_manager.py
+├── apptest.py
+├── config
+│   ├── __init__.py
+│   ├── app_config.json
+│   ├── dynamic_config.py
+│   ├── settings.py
+│   ├── theme.py
+│   └── user_data.json
+├── modules
+│   ├── __init__.py
+│   ├── ai_improver.py
+│   ├── analytics.py
+│   ├── asset_creator.py
+│   ├── automation.py
+│   ├── content_generator.py
+│   ├── dashboard.py
+│   ├── dev_tools.py
+│   ├── health_dev.py
+│   ├── research.py
+│   ├── research.py.backup
+│   ├── scheduler.py
+│   └── storage.py
+├── repo_tree.txt
+├── requirements.txt
+├── setup_content_system.sh
+├── supabase.tar.gz
+└── utils
+    ├── __init__.py
+    ├── supabase_helper.py
+    └── workflow_manager.py
+
+11 directories, 78 files

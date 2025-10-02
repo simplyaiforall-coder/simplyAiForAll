@@ -1,0 +1,414 @@
+"""
+Research Module - Fixed OpenAI v1.0+ migration
+"""
+
+import streamlit as st
+import pandas as pd
+from datetime import datetime
+import os
+import json
+from openai import OpenAI  # NEW: v1.0+ import
+import anthropic
+
+try:
+    import google.generativeai as genai
+    GEMINI_AVAILABLE = True
+except ImportError:
+    GEMINI_AVAILABLE = False
+
+
+class ContentResearcher:
+    
+    def __init__(self):
+        self.openai_key = os.getenv('OPENAI_API_KEY')
+        self.claude_key = os.getenv('ANTHROPIC_API_KEY')
+        self.google_key = os.getenv('GOOGLE_API_KEY')
+        
+        # NEW: Initialize OpenAI v1.0+ client
+        if self.openai_key:
+            self.openai_client = OpenAI(api_key=self.openai_key)
+        
+        self.services_active = {
+            'gpt4': self.openai_key is not None,
+            'claude': self.claude_key is not None,
+            'gemini': self.google_key is not None and GEMINI_AVAILABLE
+        }
+        
+        if self.claude_key:
+            self.claude_client = anthropic.Anthropic(api_key=self.claude_key)
+        
+        if self.google_key and GEMINI_AVAILABLE:
+            genai.configure(api_key=self.google_key)
+            # FIXED: Use gemini-1.5-flash instead of gemini-pro
+            self.gemini_model = genai.GenerativeModel('gemini-1.5-flash')
+    
+    def get_trending_suggestions(self) -> dict:
+        """Get AI suggestions for trending content ideas"""
+        
+        prompt = """List the top 10 trending content ideas right now across social media platforms.
+
+For each idea provide:
+- Content topic
+- Which platforms it's trending on
+- Estimated viral potential (High/Medium/Low)
+- Why it's trending
+
+Focus on: TikTok, Instagram, YouTube, LinkedIn trends for January 2025."""
+        
+        # Use whichever AI is available
+        if self.services_active['gpt4']:
+            result = self._query_gpt4(prompt)
+            return result if 'error' not in result else {}
+        elif self.services_active['claude']:
+            result = self._query_claude(prompt)
+            return result if 'error' not in result else {}
+        
+        return {}
+    
+    def research_comprehensive(self, niche: str, topic: str = None) -> dict:
+        
+        results = {
+            'idea': f"{niche} - {topic}" if topic else niche,
+            'timestamp': datetime.now().isoformat(),
+            'analyses': {},
+            'consensus': {},
+            'research_id': f"RSH_{datetime.now().strftime('%Y%m%d%H%M%S')}"
+        }
+        
+        prompt = self._build_prompt(niche, topic)
+        
+        progress = st.progress(0)
+        status = st.empty()
+        
+        total = sum(1 for v in self.services_active.values() if v)
+        current = 0
+        
+        if self.services_active['gpt4']:
+            status.text("GPT-4 analyzing...")
+            results['analyses']['gpt4'] = self._query_gpt4(prompt)
+            current += 1
+            progress.progress(current / total)
+        
+        if self.services_active['claude']:
+            status.text("Claude analyzing...")
+            results['analyses']['claude'] = self._query_claude(prompt)
+            current += 1
+            progress.progress(current / total)
+        
+        if self.services_active['gemini']:
+            status.text("Gemini analyzing...")
+            results['analyses']['gemini'] = self._query_gemini(prompt)
+            current += 1
+            progress.progress(current / total)
+        
+        status.text("Generating consensus...")
+        results['consensus'] = self._generate_consensus(results['analyses'])
+        
+        progress.progress(1.0)
+        status.text("Complete!")
+        
+        return results
+    
+    def _build_prompt(self, niche: str, topic: str) -> str:
+        return f"""Analyze this content opportunity for social media:
+
+NICHE: {niche}
+TOPIC: {topic if topic else 'General niche trends'}
+
+Provide a comprehensive strategy:
+
+1. TRENDING SUBTOPICS (5 specific subtopics within this niche)
+2. PLATFORM RECOMMENDATIONS 
+   - Rank: TikTok, Instagram, YouTube, LinkedIn, Twitter
+   - Explain WHY each platform works or doesn't work
+   - Primary recommendation with confidence level
+3. CONTENT TYPE STRATEGY
+   - Video/Reel/Carousel/Post/Blog - which format?
+   - Expected engagement rate
+   - Production difficulty
+4. VIDEO STRATEGY (if video recommended)
+   - Style: Talking Head/Voice Over/Screen Record/B-Roll/Animation
+   - Length: specific seconds/minutes
+   - Hook: first 3 seconds script
+5. PRODUCTION GUIDE
+   - Tools to use (CapCut, Canva, Descript, etc.)
+   - Estimated time to create
+   - Equipment needed
+6. POSTING STRATEGY
+   - Best day of week
+   - Best time of day
+   - Posting frequency
+7. HASHTAG STRATEGY
+   - 20 specific hashtags (mix popular and niche)
+8. AUDIENCE TARGETING
+   - Demographics
+   - Pain points
+   - Language style to use
+9. COMPETITIVE ANALYSIS
+   - What's working in this niche
+   - Content gaps to fill
+10. SUCCESS METRICS
+    - Expected views
+    - Expected engagement rate
+
+Be specific, actionable, and current (2025 trends)."""
+    
+    def _query_gpt4(self, prompt: str) -> dict:
+        """FIXED: Use OpenAI v1.0+ client"""
+        try:
+            response = self.openai_client.chat.completions.create(
+                model="gpt-4-turbo-preview",
+                messages=[
+                    {"role": "system", "content": "You are an expert content strategist with deep knowledge of social media trends and algorithms."},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.7,
+                max_tokens=2500
+            )
+            return {
+                'response': response.choices[0].message.content,
+                'model': 'gpt-4-turbo'
+            }
+        except Exception as e:
+            return {'error': str(e)}
+    
+    def _query_claude(self, prompt: str) -> dict:
+        try:
+            message = self.claude_client.messages.create(
+                model="claude-3-5-sonnet-20241022",
+                max_tokens=2500,
+                messages=[{"role": "user", "content": prompt}]
+            )
+            return {
+                'response': message.content[0].text,
+                'model': 'claude-3.5-sonnet'
+            }
+        except Exception as e:
+            try:
+                message = self.claude_client.messages.create(
+                    model="claude-3-sonnet-20240229",
+                    max_tokens=2500,
+                    messages=[{"role": "user", "content": prompt}]
+                )
+                return {
+                    'response': message.content[0].text,
+                    'model': 'claude-3-sonnet'
+                }
+            except Exception as e2:
+                return {'error': f"Claude error: {str(e2)}"}
+    
+    def _query_gemini(self, prompt: str) -> dict:
+        """FIXED: Handle Gemini response properly"""
+        try:
+            response = self.gemini_model.generate_content(prompt)
+            return {
+                'response': response.text,
+                'model': 'gemini-1.5-flash'
+            }
+        except Exception as e:
+            return {'error': str(e)}
+    
+    def _generate_consensus(self, analyses: dict) -> dict:
+        platforms = []
+        formats = []
+        video_styles = []
+        
+        for ai_name, analysis in analyses.items():
+            if 'error' in analysis:
+                continue
+            
+            text = analysis['response'].lower()
+            
+            if 'tiktok' in text:
+                platforms.append('TikTok')
+            if 'instagram' in text:
+                platforms.append('Instagram')
+            if 'youtube' in text:
+                platforms.append('YouTube')
+            if 'linkedin' in text:
+                platforms.append('LinkedIn')
+            
+            if 'reel' in text or 'short' in text:
+                formats.append('Short Video/Reel')
+            elif 'video' in text:
+                formats.append('Video')
+            if 'carousel' in text:
+                formats.append('Carousel')
+            if 'blog' in text:
+                formats.append('Blog')
+            
+            if 'talking head' in text:
+                video_styles.append('Talking Head')
+            if 'voice over' in text or 'voiceover' in text:
+                video_styles.append('Voice Over')
+            if 'screen record' in text:
+                video_styles.append('Screen Recording')
+        
+        from collections import Counter
+        
+        return {
+            'primary_platform': Counter(platforms).most_common(1)[0][0] if platforms else 'Instagram',
+            'platform_votes': dict(Counter(platforms)),
+            'recommended_format': Counter(formats).most_common(1)[0][0] if formats else 'Video',
+            'format_votes': dict(Counter(formats)),
+            'video_style': Counter(video_styles).most_common(1)[0][0] if video_styles else 'Voice Over',
+            'style_votes': dict(Counter(video_styles)),
+            'ai_agreement_score': len([a for a in analyses.values() if 'error' not in a]),
+            'confidence': (len([a for a in analyses.values() if 'error' not in a]) / max(len(analyses), 1)) * 100
+        }
+
+
+def render(workflow=None):
+    
+    st.markdown("""
+    <div style='background: rgba(40, 40, 70, 0.5); padding: 20px; border-radius: 12px; margin-bottom: 20px;'>
+        <h3 style='color: white;'>Content Idea Research</h3>
+        <p style='color: #b0b0d0;'>Get AI-powered content strategy</p>
+    </div>
+    """, unsafe_allow_html=True)
+    
+    researcher = ContentResearcher()
+    
+    # Show active services
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        status = "✅ Active" if researcher.services_active['gpt4'] else "❌ Inactive"
+        st.metric("GPT-4", status)
+    with col2:
+        status = "✅ Active" if researcher.services_active['claude'] else "❌ Inactive"  
+        st.metric("Claude", status)
+    with col3:
+        status = "✅ Active" if researcher.services_active['gemini'] else "❌ Inactive"
+        st.metric("Gemini", status)
+        if not researcher.services_active['gemini']:
+            st.caption("Add GOOGLE_API_KEY to .env")
+    
+    if not any(researcher.services_active.values()):
+        st.error("No AI services available. Add API keys to .env")
+        return
+    
+    st.markdown("---")
+    
+    with st.expander("💡 Get AI Trending Suggestions"):
+        st.caption("Let AI suggest what's trending across platforms")
+        
+        if st.button("Show Trending Ideas", use_container_width=True):
+            with st.spinner("AI analyzing current trends..."):
+                suggestions = researcher.get_trending_suggestions()
+                if suggestions and 'response' in suggestions:
+                    st.markdown(suggestions['response'])
+                else:
+                    st.warning("Unable to fetch trending suggestions")
+    
+    st.markdown("---")
+    
+    st.markdown("### Your Content Idea")
+    
+    content_idea = st.text_area(
+        "Describe your content idea",
+        placeholder="Example:\n- How to use AI for productivity\n- Motivational quotes for entrepreneurs\n- Tech reviews for beginners",
+        height=120
+    )
+    
+    if st.button("🔍 Research This Idea", type="primary", use_container_width=True):
+        if not content_idea or len(content_idea) < 10:
+            st.warning("Please describe your idea in more detail (at least 10 characters)")
+            return
+        
+        results = researcher.research_comprehensive(content_idea, None)
+        
+        if 'research_results' not in st.session_state:
+            st.session_state.research_results = []
+        st.session_state.research_results.append(results)
+        st.session_state.selected_research = results
+        
+        display_research_results(results, workflow)
+
+
+def display_research_results(results: dict, workflow=None):
+    """Display research results with action buttons"""
+    
+    st.markdown("---")
+    st.markdown("## 📊 Research Results")
+    
+    consensus = results.get('consensus', {})
+    
+    col1, col2, col3, col4 = st.columns(4)
+    
+    with col1:
+        st.metric("Platform", consensus.get('primary_platform', 'N/A'))
+    
+    with col2:
+        st.metric("Format", consensus.get('recommended_format', 'N/A'))
+    
+    with col3:
+        st.metric("Video Style", consensus.get('video_style', 'N/A'))
+    
+    with col4:
+        confidence = consensus.get('confidence', 0)
+        st.metric("AI Confidence", f"{confidence:.0f}%")
+    
+    with st.expander("📊 See How AIs Voted"):
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            st.markdown("**Platform Votes:**")
+            for platform, count in consensus.get('platform_votes', {}).items():
+                st.write(f"• {platform}: {count} votes")
+        
+        with col2:
+            st.markdown("**Format Votes:**")
+            for fmt, count in consensus.get('format_votes', {}).items():
+                st.write(f"• {fmt}: {count} votes")
+    
+    st.markdown("---")
+    st.markdown("### 🤖 Detailed AI Analyses")
+    
+    analyses = results.get('analyses', {})
+    
+    if analyses:
+        tabs = st.tabs([name.upper() for name in analyses.keys()])
+        
+        for idx, (ai_name, analysis) in enumerate(analyses.items()):
+            with tabs[idx]:
+                if 'error' in analysis:
+                    st.error(f"Error: {analysis['error']}")
+                else:
+                    st.markdown(analysis['response'])
+    
+    st.markdown("---")
+    st.markdown("### 🎯 Next Steps")
+    
+    col1, col2, col3 = st.columns(3)
+    
+    with col1:
+        if st.button("✅ Generate Content from This", type="primary", use_container_width=True):
+            st.session_state.workflow_step = 'generate'
+            st.session_state.selected_research = results
+            st.success("✅ Research saved! Go to Generate tab →")
+            st.info("Click the 'Generate' tab above to create content")
+    
+    with col2:
+        if st.button("📥 Download as JSON", use_container_width=True):
+            st.download_button(
+                "⬇️ Download",
+                data=json.dumps(results, indent=2),
+                file_name=f"research_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json",
+                mime="application/json",
+                use_container_width=True
+            )
+    
+    with col3:
+        summary = f"""Research Summary
+Idea: {results['idea']}
+Platform: {consensus.get('primary_platform')}
+Format: {consensus.get('recommended_format')}
+Confidence: {consensus.get('confidence', 0):.0f}%
+Research ID: {results.get('research_id')}"""
+        
+        st.text_area(
+            "📋 Copy This Summary",
+            value=summary,
+            height=150,
+            help="Select all and copy (Ctrl+C or Cmd+C)"
+        )

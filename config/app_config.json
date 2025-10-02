@@ -1,0 +1,44 @@
+{
+  "metrics": {
+    "content_created": null,
+    "total_reach": null,
+    "engagement_rate": null,
+    "scheduled": null,
+    "published": null,
+    "credits": null
+  },
+  "api_keys_required": [
+    "OPENAI_API_KEY",
+    "GOOGLE_API_KEY",
+    "TWITTER_BEARER_TOKEN",
+    "YOUTUBE_API_KEY"
+  ],
+  "session_states_required": [
+    "research_topics",
+    "research_data",
+    "workflow_step",
+    "generated_content",
+    "scheduled_posts",
+    "health_status",
+    "error_log"
+  ],
+  "modules": [
+    {"name": "dashboard", "icon": "📊", "title": "Dashboard"},
+    {"name": "research", "icon": "🔍", "title": "Research"},
+    {"name": "content_generator", "icon": "✍️", "title": "Generate"},
+    {"name": "asset_creator", "icon": "🎨", "title": "Assets"},
+    {"name": "scheduler", "icon": "📅", "title": "Schedule"},
+    {"name": "automation", "icon": "🔁", "title": "Automation"},
+    {"name": "analytics", "icon": "📈", "title": "Analytics"},
+    {"name": "storage", "icon": "📁", "title": "Storage"},
+    {"name": "ai_improver", "icon": "💡", "title": "AI Improver"},
+    {"name": "health_dev", "icon": "🏥", "title": "Health"}
+  ],
+  "workflow_steps": [
+    {"key": "research", "icon": "🔍", "title": "Research", "desc": "Find trending topics"},
+    {"key": "generate", "icon": "✍️", "title": "Generate", "desc": "Create content"},
+    {"key": "assets", "icon": "🎨", "title": "Assets", "desc": "Design visuals"},
+    {"key": "schedule", "icon": "📅", "title": "Schedule", "desc": "Plan posts"},
+    {"key": "publish", "icon": "🚀", "title": "Publish", "desc": "Go live"}
+  ]
+}
