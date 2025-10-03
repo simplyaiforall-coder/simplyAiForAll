@@ -1,0 +1,103 @@
+{
+  "name": "AI Content – Agent D (Posting via Supabase)",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": { "item": [ { "mode": "everyX", "unit": "minutes", "value": 5 } ] }
+      },
+      "id": "Cron1",
+      "name": "Every 5 min",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/rpc/claim_due_posts",
+        "method": "POST",
+        "sendHeaders": true,
+        "headerParametersJson": "={\"apikey\":\"{{$env.SUPABASE_SERVICE_ROLE}}\",\"Authorization\":\"Bearer {{$env.SUPABASE_SERVICE_ROLE}}\",\"Content-Type\":\"application/json\"}",
+        "jsonParameters": true,
+        "bodyParametersJson": "={\"claim_limit\":20}"
+      },
+      "id": "HTTP1",
+      "name": "Claim due posts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [460, 300]
+    },
+    {
+      "parameters": { "batchSize": 1 },
+      "id": "Split1",
+      "name": "Split in Batches",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 2,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "return items.map(item => { const row = item.json; const caption = row.caption || ''; const hashtags = (row.hashtags || []).join(' '); const text = `${caption} ${hashtags}`.trim(); return { json: { id: row.id, platform: row.platform, asset_url: row.asset_url, text } }; });"
+      },
+      "id": "FuncPrep",
+      "name": "Prepare payload",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 2,
+      "position": [960, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/posts?id=eq.{{$json.id}}",
+        "method": "PATCH",
+        "sendHeaders": true,
+        "headerParametersJson": "={\"apikey\":\"{{$env.SUPABASE_SERVICE_ROLE}}\",\"Authorization\":\"Bearer {{$env.SUPABASE_SERVICE_ROLE}}\",\"Content-Type\":\"application/json\"}",
+        "jsonParameters": true,
+        "bodyParametersJson": "={\"status\":\"posted\",\"error_reason\":null}"
+      },
+      "id": "HTTPPost",
+      "name": "Mark posted (stub)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1200, 260]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/events",
+        "method": "POST",
+        "sendHeaders": true,
+        "headerParametersJson": "={\"apikey\":\"{{$env.SUPABASE_SERVICE_ROLE}}\",\"Authorization\":\"Bearer {{$env.SUPABASE_SERVICE_ROLE}}\",\"Content-Type\":\"application/json\"}",
+        "jsonParameters": true,
+        "bodyParametersJson": "={\"source\":\"n8n\",\"kind\":\"posted\",\"post_id\":\"{{$json.id}}\",\"payload\":{\"note\":\"posted via n8n stub\"}}"
+      },
+      "id": "HTTPEvent",
+      "name": "Log event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1440, 260]
+    },
+    {
+      "parameters": {},
+      "id": "NoOp1",
+      "name": "Next batch",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1680, 300]
+    }
+  ],
+  "connections": {
+    "Every 5 min": { "main": [[{ "node": "Claim due posts", "type": "main", "index": 0 }]] },
+    "Claim due posts": { "main": [[{ "node": "Split in Batches", "type": "main", "index": 0 }]] },
+    "Split in Batches": {
+      "main": [
+        [{ "node": "Prepare payload", "type": "main", "index": 0 }],
+        [{ "node": "Next batch", "type": "main", "index": 0 }]
+      ]
+    },
+    "Prepare payload": { "main": [[{ "node": "Mark posted (stub)", "type": "main", "index": 0 }]] },
+    "Mark posted (stub)": { "main": [[{ "node": "Log event", "type": "main", "index": 0 }]] },
+    "Log event": { "main": [[{ "node": "Split in Batches", "type": "main", "index": 1 }]] }
+  },
+  "settings": {},
+  "staticData": null,
+  "pinData": {}
+}
